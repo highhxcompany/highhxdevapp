@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>highh — Chat Console</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --panel: #141414;
+    --panel-light: #1c1c1c;
+    --border: #262626;
+    --text: #fafafa;
+    --muted: #8a8a8a;
+    --accent: #3d5aff;
+    --bubble-mine: #3d5aff;
+    --bubble-theirs: #1c1c1c;
+    --success: #00c853;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+  }
+  #login-screen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+  }
+  .login-box {
+    width: 340px;
+    padding: 32px;
+    background: var(--panel);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+  }
+  .logo {
+    font-weight: 700;
+    font-size: 24px;
+    letter-spacing: -0.5px;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 24px;
+  }
+  input, button {
+    font-family: inherit;
+    font-size: 14px;
+  }
+  input {
+    width: 100%;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    background: var(--panel-light);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+  button {
+    width: 100%;
+    padding: 13px;
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .error-text { color: #ff6b6b; font-size: 12px; margin: -4px 0 12px; }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 14px; line-height: 1.5; }
+
+  #main-screen {
+    display: none;
+    height: 100vh;
+  }
+  #main-screen.active { display: flex; }
+
+  #sidebar {
+    width: 320px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  #sidebar-header {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #conversations-list { flex: 1; overflow-y: auto; }
+  .conv-item {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .conv-item:hover { background: var(--panel); }
+  .conv-item.active { background: var(--panel-light); }
+  .conv-name { font-weight: 600; font-size: 14px; }
+  .conv-preview { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  #chat-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  #chat-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+  #chat-header .name { font-weight: 700; font-size: 15px; }
+  #chat-header .status { font-size: 12px; color: var(--muted); }
+  #chat-header .status.typing { color: var(--accent); }
+
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+  }
+  .date-sep {
+    align-self: center;
+    background: var(--panel-light);
+    color: var(--muted);
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin: 14px 0;
+  }
+  .bubble-row { display: flex; margin: 3px 0; }
+  .bubble-row.mine { justify-content: flex-end; }
+  .bubble {
+    max-width: 60%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .bubble.mine { background: var(--bubble-mine); color: white; }
+  .bubble.theirs { background: var(--bubble-theirs); color: var(--text); }
+  .bubble-meta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    font-size: 10px;
+  }
+  .bubble.mine .bubble-meta { color: rgba(255,255,255,0.7); }
+  .bubble.theirs .bubble-meta { color: var(--muted); }
+
+  #typing-indicator {
+    padding: 4px 20px;
+    font-size: 12px;
+    color: var(--muted);
+    display: none;
+  }
+
+  #input-row {
+    display: flex;
+    gap: 10px;
+    padding: 14px;
+    border-top: 1px solid var(--border);
+  }
+  #message-input {
+    flex: 1;
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 22px;
+  }
+  #send-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 16px;
+  }
+  #empty-state {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-box">
+    <div class="logo">highh</div>
+    <div class="subtitle">Chat Console — admin</div>
+    <input id="base-url-input" placeholder="Chat backend URL, e.g. https://chat.highhdev.app" />
+    <input id="username-input" placeholder="Admin username" />
+    <input id="password-input" type="password" placeholder="Admin password" />
+    <div id="login-error" class="error-text" style="display:none"></div>
+    <button id="login-btn">Log in</button>
+    <details style="margin-top:14px;">
+      <summary style="color:var(--muted);font-size:12px;cursor:pointer;">Push notifications (optional)</summary>
+      <div style="margin-top:10px;">
+        <input id="functions-url-input" placeholder="Cloud Functions URL, e.g. https://asia-south1-yourproject.cloudfunctions.net" />
+        <input id="notify-secret-input" type="password" placeholder="Notify secret (matches functions/.env)" />
+      </div>
+    </details>
+    <div class="hint">
+      Uses the same admin account created by <code>admin-cli chat-bootstrap-admin</code>.
+      This page connects directly to your chat_backend — nothing is sent anywhere else.
+      Push notification fields are optional — without them, messages still send fine, the client just won't get pinged unless the app is already open.
+    </div>
+  </div>
+</div>
+
+<div id="main-screen">
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <div class="logo" style="font-size:18px;">highh chat</div>
+      <button id="logout-btn" style="width:auto;padding:6px 12px;font-size:12px;background:var(--panel-light);color:var(--text);border:1px solid var(--border);">Log out</button>
+    </div>
+    <div id="conversations-list"></div>
+  </div>
+  <div id="chat-panel">
+    <div id="empty-state">Select a conversation</div>
+  </div>
+</div>
+
+<script>
+  const state = {
+    baseUrl: localStorage.getItem('chat_console_base_url') || '',
+    functionsUrl: localStorage.getItem('chat_console_functions_url') || '',
+    notifySecret: localStorage.getItem('chat_console_notify_secret') || '',
+    jwt: sessionStorage.getItem('chat_console_jwt') || null,
+    myUserId: sessionStorage.getItem('chat_console_uid') || null,
+    conversations: [],
+    activeConversationId: null,
+    messages: [],
+    socket: null,
+    typingTimeout: null,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function apiUrl(path) {
+    return `${state.baseUrl.replace(/\/$/, '')}/api${path}`;
+  }
+  function wsUrl() {
+    const httpBase = state.baseUrl.replace(/\/$/, '');
+    const wsBase = httpBase.startsWith('https://')
+      ? httpBase.replace('https://', 'wss://')
+      : httpBase.replace('http://', 'ws://');
+    return `${wsBase}/ws?token=${state.jwt}`;
+  }
+
+  // ---------- Login ----------
+
+  $('base-url-input').value = state.baseUrl;
+  $('functions-url-input').value = state.functionsUrl;
+  $('notify-secret-input').value = state.notifySecret;
+
+  $('login-btn').addEventListener('click', login);
+  [$('username-input'), $('password-input')].forEach((el) =>
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); })
+  );
+
+  async function login() {
+    const baseUrl = $('base-url-input').value.trim();
+    const username = $('username-input').value.trim();
+    const password = $('password-input').value;
+    const errorEl = $('login-error');
+    errorEl.style.display = 'none';
+
+    if (!baseUrl || !username || !password) {
+      errorEl.textContent = 'Fill in all fields.';
+      errorEl.style.display = 'block';
+      return;
+    }
+
+    state.baseUrl = baseUrl;
+    localStorage.setItem('chat_console_base_url', baseUrl);
+
+    state.functionsUrl = $('functions-url-input').value.trim();
+    state.notifySecret = $('notify-secret-input').value.trim();
+    localStorage.setItem('chat_console_functions_url', state.functionsUrl);
+    localStorage.setItem('chat_console_notify_secret', state.notifySecret);
+
+    $('login-btn').disabled = true;
+    $('login-btn').textContent = 'Logging in...';
+
+    try {
+      const res = await fetch(apiUrl('/auth/login'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      if (!res.ok) throw new Error(`Login failed (${res.status})`);
+      const data = await res.json();
+      state.jwt = data.token || data.access_token || data.jwt;
+      state.myUserId = data.user?.id || data.user_id || data.id || null;
+
+      if (!state.jwt) throw new Error('No token in login response.');
+
+      sessionStorage.setItem('chat_console_jwt', state.jwt);
+      if (state.myUserId) sessionStorage.setItem('chat_console_uid', state.myUserId);
+
+      enterApp();
+    } catch (err) {
+      errorEl.textContent = err.message || 'Login failed.';
+      errorEl.style.display = 'block';
+    } finally {
+      $('login-btn').disabled = false;
+      $('login-btn').textContent = 'Log in';
+    }
+  }
+
+  $('logout-btn').addEventListener('click', () => {
+    sessionStorage.clear();
+    state.jwt = null;
+    state.myUserId = null;
+    if (state.socket) state.socket.close();
+    $('main-screen').classList.remove('active');
+    $('login-screen').style.display = 'flex';
+  });
+
+  function decodeJwtExpiry(token) {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return payload.exp ? payload.exp * 1000 : null; // exp is seconds since epoch
+    } catch {
+      return null; // token isn't a standard JWT, or has no exp claim — can't check
+    }
+  }
+
+  function startSessionWatch() {
+    setInterval(() => {
+      const expiresAt = decodeJwtExpiry(state.jwt);
+      if (expiresAt && Date.now() >= expiresAt) {
+        alert('Your session has expired. Please log in again.');
+        $('logout-btn').click();
+      }
+    }, 30000); // check every 30s — frequent enough to catch it, cheap enough not to matter
+  }
+
+  // ---------- App shell ----------
+
+  async function enterApp() {
+    $('login-screen').style.display = 'none';
+    $('main-screen').classList.add('active');
+    startSessionWatch();
+    await loadConversations();
+    connectSocket();
+  }
+
+  async function loadConversations() {
+    try {
+      const res = await fetch(apiUrl('/conversations'), {
+        headers: { Authorization: `Bearer ${state.jwt}` },
+      });
+      if (!res.ok) throw new Error('Could not load conversations');
+      const data = await res.json();
+      state.conversations = Array.isArray(data) ? data : (data.conversations || []);
+      renderConversationList();
+    } catch (err) {
+      $('conversations-list').innerHTML =
+        `<div style="padding:16px;color:var(--muted);font-size:13px;">${err.message}</div>`;
+    }
+  }
+
+  function previewText(content) {
+    if (!content) return 'No messages yet';
+    const reply = tryParseReply(content);
+    if (reply) return reply.text;
+    const attachment = tryParseAttachment(content);
+    if (attachment) return `📎 ${attachment.name}`;
+    return content;
+  }
+
+  function conversationLabel(conv) {
+    // chat_backend's exact conversation shape isn't fully specified beyond
+    // { type, member_ids } at creation — adjust this if your deployed
+    // version returns member usernames directly.
+    return conv.name || conv.title || `Conversation ${String(conv.id).slice(0, 8)}`;
+  }
+
+  function renderConversationList() {
+    const list = $('conversations-list');
+    list.innerHTML = '';
+    if (state.conversations.length === 0) {
+      list.innerHTML = `<div style="padding:16px;color:var(--muted);font-size:13px;">No conversations yet — they appear once admin-cli's create-client sets one up.</div>`;
+      return;
+    }
+    state.conversations.forEach((conv) => {
+      const el = document.createElement('div');
+      el.className = 'conv-item' + (conv.id === state.activeConversationId ? ' active' : '');
+      el.innerHTML = `
+        <div class="conv-name">${conversationLabel(conv)}</div>
+        <div class="conv-preview">${escapeHtml(previewText(conv.last_message?.content))}</div>
+      `;
+      el.addEventListener('click', () => selectConversation(conv.id));
+      list.appendChild(el);
+    });
+  }
+
+  async function selectConversation(conversationId) {
+    state.activeConversationId = conversationId;
+    renderConversationList();
+    renderChatHeader();
+
+    const panel = $('chat-panel');
+    panel.innerHTML = `
+      <div id="chat-header"></div>
+      <div id="messages"></div>
+      <div id="typing-indicator">highh's client is typing...</div>
+      <div id="input-row">
+        <input id="message-input" placeholder="Type a message..." />
+        <button id="send-btn">➤</button>
+      </div>
+    `;
+    renderChatHeader();
+
+    $('send-btn').addEventListener('click', sendMessage);
+    $('message-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendMessage();
+      else handleTypingInput();
+    });
+
+    try {
+      const res = await fetch(apiUrl(`/conversations/${conversationId}/messages`), {
+        headers: { Authorization: `Bearer ${state.jwt}` },
+      });
+      if (!res.ok) throw new Error('Could not load message history');
+      const data = await res.json();
+      state.messages = Array.isArray(data) ? data : (data.messages || []);
+      renderMessages();
+      sendSocketEvent({ type: 'message.read', conversation_id: conversationId });
+    } catch (err) {
+      $('messages').innerHTML = `<div style="color:var(--muted);text-align:center;margin-top:40px;">${err.message}</div>`;
+    }
+  }
+
+  function renderChatHeader() {
+    const conv = state.conversations.find((c) => c.id === state.activeConversationId);
+    const header = $('chat-header');
+    if (!header) return;
+    header.innerHTML = `
+      <div class="name">${conv ? conversationLabel(conv) : ''}</div>
+      <div class="status" id="chat-status"></div>
+    `;
+  }
+
+  function dateLabel(dateStr) {
+    const d = new Date(dateStr);
+    const today = new Date();
+    const diffDays = Math.floor((new Date(today.toDateString()) - new Date(d.toDateString())) / 86400000);
+    if (diffDays === 0) return 'Today';
+    if (diffDays === 1) return 'Yesterday';
+    return d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  }
+
+  function tryParseAttachment(content) {
+    try {
+      const decoded = JSON.parse(content);
+      if (decoded && decoded.__type === 'attachment' && decoded.url && decoded.name) {
+        return decoded;
+      }
+    } catch {
+      // Not JSON, or not our attachment shape — it's a plain text message.
+    }
+    return null;
+  }
+
+  function tryParseReply(content) {
+    try {
+      const decoded = JSON.parse(content);
+      if (decoded && decoded.__type === 'reply' && typeof decoded.text === 'string') {
+        return decoded;
+      }
+    } catch {
+      // Not JSON, or not our reply shape.
+    }
+    return null;
+  }
+
+  function readableSize(bytes) {
+    if (!bytes) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function renderBubbleContent(m) {
+    const reply = tryParseReply(m.content);
+    if (reply) {
+      return `
+        <div style="border-left:3px solid var(--accent);background:rgba(255,255,255,0.08);padding:6px 10px;border-radius:6px;margin-bottom:6px;font-size:12px;opacity:0.85;">
+          ${escapeHtml(reply.quotedPreview || '')}
+        </div>
+        <div>${escapeHtml(reply.text)}</div>
+      `;
+    }
+
+    const attachment = tryParseAttachment(m.content);
+    if (!attachment) {
+      return `<div>${escapeHtml(m.content)}</div>`;
+    }
+    const isImage = (attachment.mimeType || '').startsWith('image/');
+    if (isImage) {
+      return `<a href="${attachment.url}" target="_blank" rel="noopener">
+        <img src="${attachment.url}" style="max-width:220px;max-height:220px;border-radius:10px;display:block;" />
+      </a>`;
+    }
+    return `<a href="${attachment.url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit;background:rgba(255,255,255,0.08);padding:8px;border-radius:10px;">
+      <span style="font-size:20px;">📎</span>
+      <span>
+        <div style="font-weight:600;font-size:13px;">${escapeHtml(attachment.name)}</div>
+        <div style="font-size:11px;opacity:0.7;">${readableSize(attachment.sizeBytes)}</div>
+      </span>
+    </a>`;
+  }
+
+  function renderMessages() {
+    const container = $('messages');
+    if (!container) return;
+    container.innerHTML = '';
+    let lastDate = null;
+
+    state.messages.forEach((m) => {
+      const label = dateLabel(m.created_at || Date.now());
+      if (label !== lastDate) {
+        const sep = document.createElement('div');
+        sep.className = 'date-sep';
+        sep.textContent = label;
+        container.appendChild(sep);
+        lastDate = label;
+      }
+
+      const isMine = m.sender_id === state.myUserId;
+      const row = document.createElement('div');
+      row.className = 'bubble-row' + (isMine ? ' mine' : '');
+      const time = new Date(m.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      row.innerHTML = `
+        <div class="bubble ${isMine ? 'mine' : 'theirs'}">
+          ${renderBubbleContent(m)}
+          <div class="bubble-meta">
+            <span>${time}</span>
+            ${isMine ? `<span>${m.read_at ? '✓✓' : '✓'}</span>` : ''}
+          </div>
+        </div>
+      `;
+      container.appendChild(row);
+    });
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+  }
+
+  // ---------- WebSocket ----------
+
+  function connectSocket() {
+    state.socket = new WebSocket(wsUrl());
+
+    state.socket.onmessage = (event) => {
+      let data;
+      try { data = JSON.parse(event.data); } catch { return; }
+
+      if (data.type === 'message.new' || data.type === 'message.ack') {
+        if (data.conversation_id === state.activeConversationId) {
+          state.messages.push(data);
+          renderMessages();
+          sendSocketEvent({ type: 'message.read', conversation_id: state.activeConversationId });
+        }
+        loadConversations(); // refresh sidebar previews
+      }
+
+      if (data.type === 'typing.start' && data.conversation_id === state.activeConversationId) {
+        const ind = $('typing-indicator');
+        if (ind) ind.style.display = 'block';
+      }
+      if (data.type === 'typing.stop' && data.conversation_id === state.activeConversationId) {
+        const ind = $('typing-indicator');
+        if (ind) ind.style.display = 'none';
+      }
+
+      if (data.type === 'message.read') {
+        renderMessages();
+      }
+    };
+
+    state.socket.onclose = () => {
+      setTimeout(connectSocket, 3000);
+    };
+
+    // Keepalive
+    setInterval(() => sendSocketEvent({ type: 'ping' }), 25000);
+  }
+
+  function sendSocketEvent(payload) {
+    if (state.socket && state.socket.readyState === WebSocket.OPEN) {
+      state.socket.send(JSON.stringify(payload));
+    }
+  }
+
+  function sendMessage() {
+    const input = $('message-input');
+    const text = input.value.trim();
+    if (!text || !state.activeConversationId) return;
+    sendSocketEvent({
+      type: 'message.send',
+      conversation_id: state.activeConversationId,
+      content: text,
+      client_msg_id: String(Date.now()),
+    });
+    input.value = '';
+    sendSocketEvent({ type: 'typing.stop', conversation_id: state.activeConversationId });
+    notifyClient(state.activeConversationId, text);
+  }
+
+  async function notifyClient(conversationId, message) {
+    if (!state.functionsUrl || !state.notifySecret) return; // optional feature, not configured
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      await fetch(`${state.functionsUrl.replace(/\/$/, '')}/notifyChatMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationId, message, secret: state.notifySecret }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+    } catch {
+      // Best-effort — the message itself already sent fine over the
+      // socket; a failed push just means the client isn't pinged until
+      // they next open the app.
+    }
+  }
+
+  function handleTypingInput() {
+    if (!state.activeConversationId) return;
+    sendSocketEvent({ type: 'typing.start', conversation_id: state.activeConversationId });
+    clearTimeout(state.typingTimeout);
+    state.typingTimeout = setTimeout(() => {
+      sendSocketEvent({ type: 'typing.stop', conversation_id: state.activeConversationId });
+    }, 2500);
+  }
+
+  // ---------- Auto-login if session is still valid ----------
+
+  if (state.jwt && state.baseUrl) {
+    enterApp();
+  }
+</script>
+
+</body>
+</html>

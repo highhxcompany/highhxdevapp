@@ -1,0 +1,61 @@
+name: Flutter CI
+
+# Runs on every push and pull request so a broken build or a failing
+# test is caught before it reaches a device — not after. Two jobs run
+# in parallel: the Flutter app (analyze, test, format, and an actual
+# debug build — analyze/test alone can miss real compile errors that
+# only surface at build time) and the Node backend (functions +
+# admin-cli — syntax-checked and installable, since neither has its
+# own test suite yet).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze
+
+      - name: Check formatting (informational — doesn't fail the build over cosmetic differences)
+        run: dart format --output=none --set-exit-if-changed .
+        continue-on-error: true
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build (debug APK — catches real compile errors analyze/test can miss)
+        run: flutter build apk --debug
+
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        package: [functions, admin-cli]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.package }}
+        run: npm install
+
+      - name: Syntax check
+        working-directory: ${{ matrix.package }}
+        run: node --check index.js

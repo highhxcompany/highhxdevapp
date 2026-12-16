@@ -1,0 +1,21 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Chat attachments now go through Cloudinary (see
+    // lib/services/chat_attachment_service.dart), not Firebase Storage —
+    // nothing in the app writes here anymore. Left denied rather than
+    // deleted in case you want project files here too later.
+    match /chat-attachments/{conversationId}/{fileName} {
+      allow read, write: if false;
+    }
+
+    // Project deliverables (admin-cli's add-file) — uploaded via Admin
+    // SDK only, which bypasses these rules entirely. No client path
+    // needs write access here, so deny everything from the client SDK.
+    match /project-files/{projectId}/{fileName} {
+      allow read, write: if false;
+    }
+  }
+}

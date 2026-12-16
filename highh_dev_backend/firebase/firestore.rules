@@ -1,0 +1,81 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Public portfolio content — anyone can read, only admin (Cloud Functions
+    // service account / console / admin CLI) can write.
+    match /portfolio/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Public testimonials, sourced from delivered-project feedback.
+    match /testimonials/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Public contact form — anyone can create an inquiry, nobody can read
+    // or edit others' submissions from the client.
+    match /inquiries/{docId} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+
+    // Leads from the "Interested? Request a Call" button. Anyone can
+    // create one; the app can read back only the single doc it just
+    // created (it holds that ID), but can never list/browse all leads.
+    // The Python backend (Admin SDK) assigns the code and updates status,
+    // bypassing these rules entirely.
+    match /leads/{leadId} {
+      allow create: if true;
+      allow get: if true;
+      allow list: if false;
+      allow update, delete: if false;
+    }
+
+    // Client records — a client may only read their own document.
+    // The only write a client may make directly is updating their own
+    // fcmToken field (for push notifications) — everything else
+    // (name, projectIds, referralCode, etc.) is admin-only via Cloud Functions.
+    match /clients/{clientId} {
+      allow read: if request.auth != null && request.auth.uid == clientId;
+      allow update: if request.auth != null && request.auth.uid == clientId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmToken']);
+      allow create, delete: if false;
+
+      // Chat_backend login credentials live here specifically so they
+      // are NEVER included in a normal client read of their own doc
+      // above. No one — not even the owning client — can read or write
+      // this from the app; only Cloud Functions (Admin SDK, which
+      // bypasses these rules entirely) can. See getChatToken in
+      // functions/index.js, which is the only path a client uses to
+      // get a chat session, and it never returns the password itself.
+      match /private/{document=**} {
+        allow read, write: if false;
+      }
+    }
+
+    // Projects — a client may only read a project listed in their own
+    // client record's projectIds. All field writes (stage, progress,
+    // milestones, invoice, updates) are admin-only via Cloud Functions.
+    // Milestone approval and feedback submission also go through
+    // Cloud Functions so they can be validated server-side.
+    match /projects/{projectId} {
+      allow read: if request.auth != null &&
+        exists(/databases/$(database)/documents/clients/$(request.auth.uid)) &&
+        projectId in get(/databases/$(database)/documents/clients/$(request.auth.uid)).data.projectIds;
+      allow write: if false;
+
+      // Deliverable files — read-only for the owning client, uploaded by
+      // admin via the CLI (Admin SDK bypasses these rules entirely).
+      match /files/{fileId} {
+        allow read: if request.auth != null &&
+          exists(/databases/$(database)/documents/clients/$(request.auth.uid)) &&
+          projectId in get(/databases/$(database)/documents/clients/$(request.auth.uid)).data.projectIds;
+        allow write: if false;
+      }
+    }
+  }
+}

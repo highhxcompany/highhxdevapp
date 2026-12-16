@@ -1,0 +1,17 @@
+{
+  "name": "highh-dev-admin-cli",
+  "description": "Command-line tool to manage highh dev client accounts, projects, files, chat, and invoices",
+  "version": "2.0.0",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "commander": "^12.1.0",
+    "dotenv": "^16.4.5",
+    "firebase-admin": "^12.1.1",
+    "ws": "^8.17.0"
+  },
+  "private": true
+}

@@ -1,0 +1,20 @@
+[Unit]
+Description=highh dev lead processor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Adjust these two paths to wherever you deploy this on your server.
+WorkingDirectory=/opt/highh-dev/python-backend
+ExecStart=/opt/highh-dev/python-backend/venv/bin/python lead_processor.py
+Restart=always
+RestartSec=5
+# Prevents a crash-loop from spinning forever silently — after 5 failures
+# in 60s, systemd stops trying and the healthcheck script/cron job above
+# will catch that it's down.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Install]
+WantedBy=multi-user.target

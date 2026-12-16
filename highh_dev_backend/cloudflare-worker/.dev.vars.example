@@ -1,0 +1,18 @@
+# Copy to .dev.vars for local `wrangler dev` testing (gitignored).
+# For production, set these with `wrangler secret put <NAME>` instead —
+# .dev.vars is local-only and never gets deployed.
+
+# Same Firebase service account key admin-cli uses (the whole JSON file's
+# contents, as a single line — no line breaks).
+GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account","project_id":"...", ...}
+
+FIREBASE_PROJECT_ID=your-firebase-project-id
+
+# Same host as lib/config/chat_config.dart and admin-cli/.env
+CHAT_BACKEND_URL=https://REPLACE_WITH_YOUR_CHAT_BACKEND_HOST
+
+# Must match admin-cli/.env and the chat console's notify-secret field
+ADMIN_NOTIFY_SECRET=REPLACE_WITH_A_LONG_RANDOM_STRING
+
+# From Razorpay Dashboard → Settings → Webhooks
+RAZORPAY_WEBHOOK_SECRET=REPLACE_WITH_A_LONG_RANDOM_STRING

@@ -1,0 +1,80 @@
+name: highh_dev_app
+description: highh dev — company showcase and client project tracker
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+# Versions are intentionally left unpinned ("any") below rather than
+# hand-picked exact numbers. This project was written and reviewed
+# without a Flutter SDK available to actually run `flutter pub get` —
+# guessing exact version numbers for a dozen-plus interdependent Firebase
+# plugins is exactly the kind of thing that silently breaks a build
+# before the app ever opens, and there's no way to verify a guessed
+# number from here. Letting pub resolve to whatever's current and
+# mutually compatible is the safer choice until you've built this once
+# and can pin versions you've actually verified work together — at that
+# point, run `flutter pub deps` and lock down what you're relying on.
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: any
+  firebase_core: any
+  firebase_auth: any
+  cloud_firestore: any
+  firebase_messaging: any
+  firebase_crashlytics: any
+  firebase_app_check: any
+  provider: any
+  google_fonts: any
+  intl: any
+  url_launcher: any
+  flutter_svg: any
+  shared_preferences: any
+  local_auth: any
+  flutter_secure_storage: any
+  share_plus: any
+  flutter_local_notifications: any
+  web_socket_channel: any
+  http: any
+  connectivity_plus: any
+  image_picker: any
+  file_picker: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: any
+  flutter_launcher_icons: any
+  flutter_native_splash: any
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/branding/
+
+# Generates the launcher icon for Android/iOS from the highh dev logo.
+# Run once after `flutter create .` and whenever the logo changes:
+#   flutter pub run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/branding/app_icon.jpg"
+  min_sdk_android: 21
+  remove_alpha_ios: true
+  background_color_ios: "#0A0A0A"
+
+# Generates the native launch screen (shown before Flutter/Dart even
+# starts) from the same logo, on a matching dark background so there's
+# no flash/mismatch between the OS splash and the in-app one.
+# Run once after `flutter create .` and whenever the logo changes:
+#   flutter pub run flutter_native_splash:create
+flutter_native_splash:
+  color: "#0A0A0A"
+  image: assets/branding/app_icon.jpg
+  android_12:
+    color: "#0A0A0A"
+    image: assets/branding/app_icon.jpg
+  android: true
+  ios: true
